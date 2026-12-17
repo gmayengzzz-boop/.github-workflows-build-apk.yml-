@@ -1,0 +1,54 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Verify app project
+        run: |
+          test -f package.json || {
+            echo "No package.json found. Add the web app (React, Vite, or plain HTML) before building the APK." >&2
+            exit 1
+          }
+          test -f capacitor.config.ts -o -f capacitor.config.js || {
+            echo "No Capacitor config found. Run 'npx cap init' before building the APK." >&2
+            exit 1
+          }
+
+      - name: Install dependencies and sync Android
+        run: |
+          npm install
+          npx cap sync android
+
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-tool-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
